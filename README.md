@@ -21,52 +21,37 @@ GitHub Pages (index.html)  ──►  http://localhost:8051  (whatsapp-bot/bot.j
 ```
 GitHub Pages only serves static files, so the bot that keeps the WhatsApp session and sends messages runs on your own PC.
 
-## Setup guide (Hinglish) – koi bhi kar sakta hai
+## Setup guide – no cap, anyone can do this 🚀
 
-**Sirf price alert + PC notification chahiye?** Kuch install nahi karna — bas link kholo:
-https://saurhub007.github.io/nifty50-price-alerts/ → *Enable PC notifications* → Allow.
-(Live prices ke liye neeche wala bot bhi chalana padega.)
+**Just want price alerts + desktop pings?** Zero installs. Open the link, hit *Enable PC notifications*, smash **Allow**. Done.
+(Heads up: live prices need the bot below running too.)
 
-**WhatsApp alert + live prices ke liye (ek baar ka setup, ~10 min):**
-1. **Node.js install karo** – Start menu mein `cmd` kholo aur chalao:
-   `winget install OpenJS.NodeJS.LTS` → install ke baad **PC restart**.
-2. **Files download karo** – is page pe upar green **Code** button → **Download ZIP**.
-   ZIP pe right-click → *Properties* → **Unblock** tick → OK. Phir right-click → **Extract All** (jaise Desktop pe).
-3. **Bot chalao** – extract kiye folder mein `whatsapp-bot` kholo → **start-bot.bat** double-click.
-   (Windows block kare to: folder ke address bar mein `cmd` likho → `npm install` → `node bot.js`)
-4. **QR scan karo** – page khulega, WhatsApp section mein QR dikhega →
-   phone pe WhatsApp → ⋮ → **Linked devices** → **Link a device** → scan.
-   Chrome *local network access* maange to **Allow**.
-5. Page pe apne **WhatsApp numbers** add karo → **Test WhatsApp** → phir alerts lagao.
-6. (Optional) Har baar PC on hote hi bot chalu ho: `whatsapp-bot` folder ke cmd mein
-   `node bot.js --install-startup`
+**Want WhatsApp alerts + live prices? One-time setup, ~10 mins:**
+1. **Get Node.js** – open `cmd` from the Start menu and run:
+   `winget install OpenJS.NodeJS.LTS` → then **restart your PC** (don't skip this, fr).
+2. **Grab the files** – green **Code** button up top → **Download ZIP**.
+   Right-click the ZIP → *Properties* → tick **Unblock** → OK. Then right-click → **Extract All** (Desktop is fine).
+3. **Fire up the bot** – open the `whatsapp-bot` folder → double-click **start-bot.bat**.
+   Windows being dramatic and blocking it? Type `cmd` in the folder's address bar → run `npm install` → `node bot.js`.
+4. **Scan the QR** – the page opens and the QR shows up right in the WhatsApp panel →
+   on your phone: WhatsApp → ⋮ → **Linked devices** → **Link a device** → scan.
+   If Chrome asks for *local network access*, hit **Allow**.
+5. **Add your numbers** on the page → hit **Test WhatsApp** → set your alerts. You're cooking. 🔥
+6. **(Optional) Set it and forget it** – make the bot auto-start with your PC. In the `whatsapp-bot` folder's cmd:
+   `node bot.js --install-startup` (changed your mind? `node bot.js --remove-startup`)
 
-**Roz ka use:** bot chalu ho (`start-bot.bat` ya startup) + link khula ho. Bas.
+**Daily vibe:** bot running (`start-bot.bat` or auto-start) + link open. That's literally it.
 
-**Problem aaye to:**
-| Error | Fix |
+**Something broke? Don't panic:**
+| You see | Do this |
 |---|---|
-| `Node.js nahi mila` / `'npm' is not recognized` | Step 1 karo, PC restart |
-| `EADDRINUSE ... 8051` | Bot pehle se chal raha hai: `taskkill /F /IM node.exe` phir dobara |
-| `Could not find Chrome` | Google Chrome install karo |
-| `TimeoutError` / load nahi hota | Normal Chrome mein web.whatsapp.com khulta hai? Office network block kar sakta hai. Debug: `node bot.js --show` |
-| Page pe "Bot band hai" | Bot window band ho gayi – step 3 dobara |
+| `Node.js nahi mila` (Node.js not found) / `'npm' is not recognized` | Redo step 1, restart your PC |
+| `EADDRINUSE ... 8051` | Bot's already running somewhere. Run `taskkill /F /IM node.exe`, then start it again |
+| `Could not find Chrome` | Install Google Chrome – the bot runs on it |
+| `TimeoutError` / WhatsApp won't load | Does web.whatsapp.com open in your normal Chrome? Office Wi-Fi might be blocking it. Debug with `node bot.js --show` |
+| Page says "Bot band hai" (bot is off) | You closed the bot window – redo step 3 |
 
-Har user ka data (stocks, alerts, numbers) uske apne browser mein save hota hai, aur WhatsApp login uske apne PC pe — kisi aur ke saath share nahi hota.
-
-## Setup (Windows)
-1. Install Node.js LTS: `winget install OpenJS.NodeJS.LTS`
-2. Download this repo (Code → Download ZIP), extract it, open a terminal in `whatsapp-bot/`:
-   ```
-   npm install
-   node bot.js
-   ```
-3. Open the live app in Chrome → allow notifications (and *local network access* if Chrome asks).
-4. Scan the QR shown in the WhatsApp panel: WhatsApp → Linked devices → Link a device.
-5. Optional – start the bot automatically with Windows: `node bot.js --install-startup`
-   (undo: `node bot.js --remove-startup`)
-
-The bot uses your installed Google Chrome. If the port is busy: `taskkill /F /IM node.exe`, then `node bot.js` again.
+**Privacy check ✅** Your stocks, alerts and numbers live in *your* browser, and your WhatsApp login stays on *your* PC. Nothing gets shared with anyone, ever.
 
 ## Notes
 - Prices are from Yahoo Finance and can lag the exchange by a few seconds; not for tick-by-tick trading.
