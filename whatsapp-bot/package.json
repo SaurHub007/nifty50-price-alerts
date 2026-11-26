@@ -1,0 +1,13 @@
+{
+  "name": "nifty-alerts-whatsapp-bot",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Sends Nifty 50 price alerts to WhatsApp from your own linked WhatsApp account",
+  "main": "bot.js",
+  "scripts": { "start": "node bot.js" },
+  "dependencies": {
+    "qrcode": "^1.5.4",
+    "qrcode-terminal": "^0.12.0",
+    "whatsapp-web.js": "^1.34.8"
+  }
+}

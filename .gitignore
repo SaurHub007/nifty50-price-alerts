@@ -1,0 +1,6 @@
+node_modules/
+package-lock.json
+# WhatsApp login session - NEVER commit
+.wwebjs_auth/
+.wwebjs_cache/
+__pycache__/

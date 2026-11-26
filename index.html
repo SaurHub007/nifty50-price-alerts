@@ -1,0 +1,412 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nifty 50 Price Alerts</title>
+<style>
+  :root{--bg:#0f1419;--card:#171d24;--line:#26303b;--text:#e6edf3;--muted:#8b98a5;--up:#22c55e;--down:#ef4444;--acc:#3b82f6;--warn:#f59e0b}
+  *{box-sizing:border-box}
+  body{margin:0;font-family:Segoe UI,system-ui,Arial,sans-serif;background:var(--bg);color:var(--text);font-size:14px}
+  header{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:14px 20px;border-bottom:1px solid var(--line);background:var(--card);position:sticky;top:0;z-index:5}
+  h1{font-size:18px;margin:0}
+  .muted{color:var(--muted)}
+  .wrap{display:grid;grid-template-columns:1fr 360px;gap:16px;padding:16px 20px}
+  @media(max-width:900px){.wrap{grid-template-columns:1fr}}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px}
+  .card h2{font-size:15px;margin:0 0 10px}
+  input,select,button{font:inherit;border-radius:6px;border:1px solid var(--line);background:#0f1419;color:var(--text);padding:7px 10px}
+  button{cursor:pointer;background:#1f2933}
+  button:hover{border-color:var(--acc)}
+  button.primary{background:var(--acc);border-color:var(--acc);color:#fff}
+  button.small{padding:3px 8px;font-size:12px}
+  button.danger:hover{border-color:var(--down);color:var(--down)}
+  .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+  table{width:100%;border-collapse:collapse}
+  th,td{padding:7px 8px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+  th{color:var(--muted);font-weight:600;font-size:12px;cursor:pointer;user-select:none}
+  th:first-child,td:first-child{text-align:left}
+  tr:hover td{background:#1b232c}
+  .up{color:var(--up)} .down{color:var(--down)}
+  .pill{display:inline-block;padding:2px 8px;border-radius:999px;font-size:12px;border:1px solid var(--line)}
+  .pill.on{border-color:var(--up);color:var(--up)} .pill.off{border-color:var(--down);color:var(--down)} .pill.warn{border-color:var(--warn);color:var(--warn)}
+  .alert-item{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid var(--line)}
+  .alert-item.done{opacity:.55}
+  .quick{width:90px;padding:3px 6px;font-size:12px}
+  #search{width:200px}
+  .bell{font-size:11px;color:var(--warn)}
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>Nifty 50 Price Alerts</h1>
+    <div class="muted" id="status">Loading…</div>
+  </div>
+  <div class="row">
+    <span id="notifState" class="pill">Notifications: ?</span>
+    <button id="btnNotif">Enable PC notifications</button>
+    <button id="btnTest">Test notification</button>
+    <label class="muted">Refresh
+      <select id="interval">
+        <option value="10">10s</option><option value="15" selected>15s</option>
+        <option value="30">30s</option><option value="60">60s</option>
+      </select>
+    </label>
+    <button id="btnRefresh">Refresh now</button>
+  </div>
+</header>
+
+<div class="wrap">
+  <section class="card">
+    <div class="row" style="justify-content:space-between;margin-bottom:10px">
+      <h2 style="margin:0">Stocks (<span id="count">0</span>)</h2>
+      <div class="row">
+        <input id="search" placeholder="Filter…">
+        <input id="addSym" placeholder="Add symbol e.g. WIPRO" list="symList" style="width:170px">
+        <button class="primary" id="btnAdd">+ Add</button>
+        <button id="btnReset" class="small" title="Restore default Nifty 50 list">Reset list</button>
+      </div>
+    </div>
+    <div style="overflow:auto">
+    <table>
+      <thead><tr>
+        <th data-sort="sym">Symbol</th>
+        <th data-sort="price">LTP (₹)</th>
+        <th data-sort="chg">Change</th>
+        <th data-sort="pct">Change %</th>
+        <th>Quick alert at ₹</th>
+        <th></th>
+      </tr></thead>
+      <tbody id="tbody"></tbody>
+    </table>
+    </div>
+  </section>
+
+  <aside class="card">
+    <h2>Price alerts</h2>
+    <div class="row" style="margin-bottom:8px">
+      <select id="aSym" style="flex:1"></select>
+    </div>
+    <div class="row" style="margin-bottom:8px">
+      <select id="aCond">
+        <option value="auto">Auto (cross)</option>
+        <option value="above">Price ≥</option>
+        <option value="below">Price ≤</option>
+      </select>
+      <input id="aPrice" type="number" step="0.05" placeholder="Target ₹" style="width:110px">
+      <button class="primary" id="btnAlert">Set alert</button>
+    </div>
+    <div class="row" style="margin-bottom:6px">
+      <input id="aNote" placeholder="Note (optional) e.g. support / resistance" style="flex:1">
+    </div>
+    <div class="muted" style="font-size:12px;margin-bottom:6px">Auto = target LTP se upar ho to "≥", neeche ho to "≤". Alert ek baar trigger hota hai, phir "Re-arm" se dobara chalu kar sakte ho.</div>
+    <div id="alerts"></div>
+
+    <h2 style="margin-top:18px">WhatsApp alerts <span id="waState" class="pill">checking…</span></h2>
+    <div class="row" style="margin-bottom:8px">
+      <label><input type="checkbox" id="waOn"> Trigger pe WhatsApp bhi bhejo</label>
+    </div>
+    <div class="row" style="margin-bottom:8px">
+      <input id="waName" placeholder="Naam (optional)" style="width:110px">
+      <input id="waNum" placeholder="Number e.g. 9876543210" style="flex:1">
+      <button class="primary" id="btnWaAdd">+ Add</button>
+    </div>
+    <div id="waList"></div>
+    <div class="row" style="margin-top:8px">
+      <button id="btnWaTest">Test WhatsApp</button>
+    </div>
+    <div id="waHelp" class="muted" style="font-size:12px;margin-top:8px;display:none"></div>
+    <div id="waQrBox" style="display:none;text-align:center;margin-top:10px;background:#fff;border-radius:10px;padding:10px">
+      <img id="waQrImg" alt="WhatsApp QR" style="width:240px;height:240px">
+      <div style="color:#111;font-size:12px;margin-top:6px">Phone pe WhatsApp → ⋮ → <b>Linked devices</b> → <b>Link a device</b> → ye QR scan karo</div>
+    </div>
+    <div class="muted" style="font-size:12px;margin-top:6px">10 digit number pe +91 apne aap lag jayega. Dusre desh ka number country code ke saath likho.</div>
+  </aside>
+</div>
+
+<datalist id="symList"></datalist>
+
+<script>
+const DEFAULT_NIFTY50 = ["ADANIENT","ADANIPORTS","APOLLOHOSP","ASIANPAINT","AXISBANK","BAJAJ-AUTO","BAJFINANCE","BAJAJFINSV","BEL","BHARTIARTL","BSE","CIPLA","COALINDIA","DRREDDY","EICHERMOT","ETERNAL","GRASIM","HCLTECH","HDFCBANK","HDFCLIFE","HINDALCO","HINDUNILVR","ICICIBANK","INDIGO","INFY","ITC","JIOFIN","JSWSTEEL","KOTAKBANK","LT","M&M","MARUTI","MAXHEALTH","NESTLEIND","NTPC","ONGC","POWERGRID","RELIANCE","SBILIFE","SBIN","SHRIRAMFIN","SUNPHARMA","TATACONSUM","TATASTEEL","TCS","TECHM","TITAN","TMPV","TRENT","ULTRACEMCO"];
+
+const LS = {
+  get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}},
+  set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
+};
+let stocks = LS.get("n50_stocks", DEFAULT_NIFTY50.slice());
+let alerts = LS.get("n50_alerts", []);
+let quotes = {};           // sym -> {price, prev, time}
+let sortKey = "sym", sortDir = 1, timer = null;
+const $ = id => document.getElementById(id);
+const fmt = n => (n==null||isNaN(n)) ? "—" : Number(n).toLocaleString("en-IN",{minimumFractionDigits:2,maximumFractionDigits:2});
+const save = () => { LS.set("n50_stocks", stocks); LS.set("n50_alerts", alerts); };
+
+/* ---------- Price fetching ---------- */
+const yUrl = s => `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(s+".NS")}?interval=1m&range=1d`;
+const PROXIES = [
+  u => "https://corsproxy.io/?url=" + encodeURIComponent(u),
+  u => "https://api.allorigins.win/raw?url=" + encodeURIComponent(u)
+];
+let source = "";
+const BOT = "http://localhost:8051";
+const onLocalServer = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) && location.port === "8050";
+
+async function fetchJson(u){
+  const r = await fetch(u, {cache:"no-store"});
+  if(!r.ok) throw new Error(u+" "+r.status);
+  return r.json();
+}
+async function fetchViaLocal(list){
+  const q = "?s=" + encodeURIComponent(list.join(","));
+  // 1) PC pe chal raha bot (GitHub page + local bot)  2) purana server.py
+  try{ const d = await fetchJson(BOT + "/api/quotes" + q); if(Object.keys(d).length){ source = "PC bot"; return d; } }catch(e){}
+  if(onLocalServer){ const d = await fetchJson("/api/quotes" + q); source = "local server"; return d; }
+  throw new Error("no local source");
+}
+async function fetchOneViaProxy(sym){
+  for(const p of PROXIES){
+    try{
+      const r = await fetch(p(yUrl(sym)), {cache:"no-store"});
+      if(!r.ok) continue;
+      const j = await r.json();
+      const m = j.chart.result[0].meta;
+      return {price:m.regularMarketPrice, prev:m.chartPreviousClose ?? m.previousClose, time:m.regularMarketTime};
+    }catch(e){}
+  }
+  return null;
+}
+async function fetchViaProxy(list){
+  source = "public proxy";
+  const out = {}; const batch = 8;
+  for(let i=0;i<list.length;i+=batch){
+    const part = list.slice(i,i+batch);
+    const res = await Promise.all(part.map(fetchOneViaProxy));
+    part.forEach((s,k)=>{ if(res[k]) out[s]=res[k]; });
+  }
+  return out;
+}
+
+async function refresh(){
+  const list = [...new Set([...stocks, ...alerts.map(a=>a.sym)])];
+  if(!list.length){ render(); return; }
+  $("status").textContent = "Fetching prices…";
+  let data = {};
+  try{
+    try{ data = await fetchViaLocal(list); } catch(e){ data = await fetchViaProxy(list); }
+  }catch(e){ console.error(e); }
+  let ok = 0;
+  for(const s in data){ if(data[s] && data[s].price!=null){ quotes[s] = data[s]; ok++; } }
+  checkAlerts();
+  render();
+  const t = new Date().toLocaleTimeString("en-IN");
+  $("status").innerHTML = ok
+    ? `Updated ${t} · ${ok}/${list.length} prices · source: ${source} ${marketOpen()?"":"· <span class='pill warn'>Market closed</span>"}`
+    : `<span class="down">Prices nahi aaye (${t}). PC pe bot chalu karo: node bot.js</span>`;
+}
+
+function marketOpen(){
+  const now = new Date(new Date().toLocaleString("en-US",{timeZone:"Asia/Kolkata"}));
+  const d = now.getDay(), m = now.getHours()*60+now.getMinutes();
+  return d>=1 && d<=5 && m>=555 && m<=930;
+}
+
+/* ---------- Alerts + PC notifications ---------- */
+function updateNotifState(){
+  const el = $("notifState");
+  if(!("Notification" in window)){ el.textContent="Notifications: not supported"; el.className="pill off"; return; }
+  const p = Notification.permission;
+  el.textContent = "Notifications: " + (p==="granted"?"ON":p==="denied"?"BLOCKED":"not enabled");
+  el.className = "pill " + (p==="granted"?"on":"off");
+  $("btnNotif").style.display = p==="granted" ? "none" : "";
+}
+async function askPermission(){
+  if(!("Notification" in window)) return alert("Is browser mein notifications support nahi hai. Chrome/Edge use karo.");
+  const p = await Notification.requestPermission();
+  updateNotifState();
+  if(p==="denied") alert("Notifications blocked hain. Address bar ke lock icon → Notifications → Allow karo, phir page reload karo.");
+}
+function pcNotify(title, body, tag){
+  beep();
+  if(!("Notification" in window) || Notification.permission!=="granted") return false;
+  try{
+    const n = new Notification(title, {body, tag, requireInteraction:true, renotify:true});
+    n.onclick = () => { window.focus(); n.close(); };
+    return true;
+  }catch(e){ console.error(e); return false; }
+}
+function beep(){
+  try{
+    const c = new (window.AudioContext||window.webkitAudioContext)();
+    [0,0.25].forEach(t=>{ const o=c.createOscillator(), g=c.createGain();
+      o.frequency.value=880; o.connect(g); g.connect(c.destination);
+      g.gain.setValueAtTime(0.15,c.currentTime+t); g.gain.exponentialRampToValueAtTime(0.001,c.currentTime+t+0.2);
+      o.start(c.currentTime+t); o.stop(c.currentTime+t+0.2); });
+  }catch(e){}
+}
+function addAlert(sym, price, cond, note){
+  price = parseFloat(price);
+  if(!sym || isNaN(price) || price<=0) return alert("Stock aur sahi target price daalo.");
+  const ltp = quotes[sym]?.price;
+  if(cond==="auto"){
+    if(ltp==null) return alert(sym+" ka LTP abhi nahi hai — condition (≥ / ≤) khud select karo.");
+    cond = price >= ltp ? "above" : "below";
+  }
+  alerts.unshift({id:Date.now()+Math.random(), sym, price, cond, note:note||"", active:true, created:Date.now(), hit:null});
+  save(); render(); checkAlerts(); render();
+  if(Notification.permission!=="granted") askPermission();
+}
+function checkAlerts(){
+  let changed = false;
+  for(const a of alerts){
+    if(!a.active) continue;
+    const q = quotes[a.sym]; if(!q || q.price==null) continue;
+    const hit = a.cond==="above" ? q.price >= a.price : q.price <= a.price;
+    if(hit){
+      a.active = false; a.hit = {price:q.price, at:Date.now()}; changed = true;
+      const title = `🔔 ${a.sym} ${a.cond==="above"?"≥":"≤"} ₹${fmt(a.price)}`;
+      const body = `LTP ₹${fmt(q.price)}  (target ₹${fmt(a.price)})${a.note?"\n"+a.note:""}`;
+      pcNotify(title, body, "alert-"+a.id);
+      if(wa.on) sendWhatsApp(`*${title}*\n${body}`);
+    }
+  }
+  if(changed) save();
+}
+
+/* ---------- WhatsApp (via local bot on :8051) ---------- */
+const WA_URL = BOT;
+let wa = LS.get("n50_wa", {on:true, numbers:[]});   // numbers: [{name, num}]
+const saveWa = () => LS.set("n50_wa", wa);
+async function waStatus(){
+  const el = $("waState"), help = $("waHelp"), box = $("waQrBox");
+  try{
+    const j = await fetchJson(WA_URL+"/qr.json");
+    const map = {ready:["Connected","on"], qr:["QR scan karo","warn"], starting:["Starting…","warn"], disconnected:["Disconnected","off"]};
+    const [t,c] = map[j.state] || [j.state,"warn"];
+    el.textContent = t; el.className = "pill "+c;
+    if(j.img){ $("waQrImg").src = j.img; box.style.display = ""; } else box.style.display = "none";
+    help.style.display = j.state==="disconnected" ? "" : "none";
+    help.innerHTML = "Bot window mein error aaya hai — uska screenshot dekho / bhejo.";
+  }catch(e){
+    el.textContent = "Bot band hai"; el.className = "pill off"; box.style.display = "none";
+    help.style.display = "";
+    help.innerHTML = "PC pe bot chalu nahi hai. <code>whatsapp-bot</code> folder mein cmd kholke <code>node bot.js</code> chalao. "
+      + "Chrome \"local network access\" ki permission maange to <b>Allow</b> karo.";
+  }
+}
+async function sendWhatsApp(message){
+  const numbers = wa.numbers.map(n=>n.num);
+  if(!numbers.length) return {ok:false, error:"Koi number add nahi hai"};
+  try{
+    const r = await fetch(WA_URL+"/send", {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({numbers, message})});
+    const j = await r.json();
+    if(!j.ok) console.warn("WhatsApp:", j);
+    return j;
+  }catch(e){ console.warn("WhatsApp bot nahi chal raha", e); return {ok:false, error:"WhatsApp bot nahi chal raha"}; }
+}
+function renderWa(){
+  $("waOn").checked = wa.on;
+  $("waList").innerHTML = wa.numbers.length ? wa.numbers.map((n,i)=>`
+    <div class="alert-item"><div><b>${escapeHtml(n.name||"—")}</b> <span class="muted">${escapeHtml(n.num)}</span></div>
+    <button class="small danger" data-wadel="${i}">✕</button></div>`).join("")
+    : `<div class="muted">Koi number nahi.</div>`;
+}
+$("waOn").onchange = ()=>{ wa.on = $("waOn").checked; saveWa(); };
+$("btnWaAdd").onclick = ()=>{
+  const num = $("waNum").value.replace(/[^\d+]/g,"");
+  if(num.replace(/\D/g,"").length < 10) return alert("Sahi number daalo (kam se kam 10 digit).");
+  if(wa.numbers.some(n=>n.num===num)) return alert("Ye number pehle se hai.");
+  wa.numbers.push({name:$("waName").value.trim(), num}); $("waNum").value=""; $("waName").value=""; saveWa(); renderWa();
+};
+$("btnWaTest").onclick = async ()=>{
+  const j = await sendWhatsApp("✅ *Test alert* - Nifty 50 Alerts se WhatsApp kaam kar raha hai.");
+  if(j.ok){ const bad = (j.results||[]).filter(r=>!r.ok); alert(bad.length ? "Kuch numbers pe nahi gaya:\n"+bad.map(b=>b.number+": "+b.error).join("\n") : "WhatsApp test message bhej diya ✅"); }
+  else alert("WhatsApp nahi gaya: "+(j.error|| (j.results||[]).map(r=>r.number+": "+r.error).join("\n")));
+};
+document.addEventListener("click", e=>{ if(e.target.dataset.wadel){
+  wa.numbers.splice(+e.target.dataset.wadel,1); saveWa(); renderWa(); }});
+
+/* ---------- Render ---------- */
+function render(){
+  $("count").textContent = stocks.length;
+  const f = $("search").value.trim().toUpperCase();
+  const rows = stocks.filter(s=>!f||s.includes(f)).map(s=>{
+    const q = quotes[s]||{}; const chg = (q.price!=null&&q.prev)? q.price-q.prev : null;
+    return {sym:s, price:q.price, chg, pct: chg!=null? chg/q.prev*100 : null};
+  });
+  rows.sort((a,b)=>{ const x=a[sortKey], y=b[sortKey];
+    if(x==null) return 1; if(y==null) return -1;
+    return (typeof x==="string"? x.localeCompare(y) : x-y) * sortDir; });
+  const activeBySym = {}; alerts.forEach(a=>{ if(a.active) activeBySym[a.sym]=(activeBySym[a.sym]||0)+1; });
+  $("tbody").innerHTML = rows.map(r=>{
+    const cls = r.chg==null?"":r.chg>=0?"up":"down";
+    return `<tr>
+      <td><b>${r.sym}</b> ${activeBySym[r.sym]?`<span class="bell">🔔${activeBySym[r.sym]}</span>`:""}</td>
+      <td>${fmt(r.price)}</td>
+      <td class="${cls}">${r.chg==null?"—":(r.chg>=0?"+":"")+fmt(r.chg)}</td>
+      <td class="${cls}">${r.pct==null?"—":(r.pct>=0?"+":"")+r.pct.toFixed(2)+"%"}</td>
+      <td><input class="quick" type="number" step="0.05" data-q="${r.sym}" placeholder="₹" title="Price likho, Enter dabao"> <button class="small" data-qa="${r.sym}">Set</button></td>
+      <td><button class="small danger" data-del="${r.sym}" title="Remove stock">✕</button></td>
+    </tr>`; }).join("") || `<tr><td colspan="6" class="muted">Koi stock nahi. Upar se add karo.</td></tr>`;
+
+  const opts = [...new Set([...stocks, ...alerts.map(a=>a.sym)])].sort();
+  const cur = $("aSym").value;
+  $("aSym").innerHTML = opts.map(s=>`<option ${s===cur?"selected":""}>${s}</option>`).join("");
+  $("symList").innerHTML = DEFAULT_NIFTY50.filter(s=>!stocks.includes(s)).map(s=>`<option value="${s}">`).join("");
+
+  $("alerts").innerHTML = alerts.length ? alerts.map(a=>{
+    const ltp = quotes[a.sym]?.price;
+    const dist = (ltp!=null && a.active) ? ((a.price-ltp)/ltp*100) : null;
+    return `<div class="alert-item ${a.active?"":"done"}">
+      <div>
+        <b>${a.sym}</b> ${a.cond==="above"?"≥":"≤"} ₹${fmt(a.price)}
+        ${a.active ? `<span class="pill on">Active</span>` : `<span class="pill warn">Hit ₹${fmt(a.hit?.price)} · ${a.hit?new Date(a.hit.at).toLocaleString("en-IN",{dateStyle:"short",timeStyle:"short"}):""}</span>`}
+        <div class="muted" style="font-size:12px">LTP ₹${fmt(ltp)} ${dist!=null?`· ${dist>=0?"+":""}${dist.toFixed(2)}% door`:""} ${a.note?"· "+escapeHtml(a.note):""}</div>
+      </div>
+      <div class="row">
+        ${a.active?"":`<button class="small" data-rearm="${a.id}">Re-arm</button>`}
+        <button class="small danger" data-adel="${a.id}">✕</button>
+      </div></div>`; }).join("") : `<div class="muted">Abhi koi alert nahi.</div>`;
+}
+const escapeHtml = s => s.replace(/[&<>"]/g, c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+
+/* ---------- Events ---------- */
+function addStock(){
+  let s = $("addSym").value.trim().toUpperCase().replace(/\.NS$/,"");
+  if(!s) return;
+  if(stocks.includes(s)) return alert(s+" pehle se list mein hai.");
+  stocks.push(s); $("addSym").value=""; save(); render(); refresh();
+}
+$("btnAdd").onclick = addStock;
+$("addSym").addEventListener("keydown", e=>{ if(e.key==="Enter") addStock(); });
+$("btnReset").onclick = ()=>{ if(confirm("Default Nifty 50 list wapas laaun? (Alerts safe rahenge)")){ stocks = DEFAULT_NIFTY50.slice(); save(); render(); refresh(); } };
+$("search").oninput = render;
+$("btnAlert").onclick = ()=>{ addAlert($("aSym").value, $("aPrice").value, $("aCond").value, $("aNote").value.trim()); $("aPrice").value=""; $("aNote").value=""; };
+$("btnNotif").onclick = askPermission;
+$("btnTest").onclick = async ()=>{ if(Notification.permission!=="granted") await askPermission();
+  if(!pcNotify("✅ Test alert", "PC notifications kaam kar rahe hain.", "test")) alert("Notification nahi gaya — permission check karo."); };
+$("btnRefresh").onclick = refresh;
+$("interval").onchange = ()=>{ LS.set("n50_interval", $("interval").value); startTimer(); };
+document.querySelectorAll("th[data-sort]").forEach(th=>th.onclick=()=>{
+  const k = th.dataset.sort; sortDir = (sortKey===k) ? -sortDir : (k==="sym"?1:-1); sortKey = k; render(); });
+document.addEventListener("click", e=>{
+  const t = e.target;
+  if(t.dataset.del){ const s=t.dataset.del; if(confirm(s+" list se hataun?")){ stocks = stocks.filter(x=>x!==s); save(); render(); } }
+  if(t.dataset.qa){ const inp = document.querySelector(`input[data-q="${CSS.escape(t.dataset.qa)}"]`); addAlert(t.dataset.qa, inp.value, "auto", ""); }
+  if(t.dataset.adel){ alerts = alerts.filter(a=>String(a.id)!==t.dataset.adel); save(); render(); }
+  if(t.dataset.rearm){ const a = alerts.find(a=>String(a.id)===t.dataset.rearm); if(a){ a.active=true; a.hit=null; save(); render(); } }
+});
+document.addEventListener("keydown", e=>{
+  if(e.key==="Enter" && e.target.dataset && e.target.dataset.q){ addAlert(e.target.dataset.q, e.target.value, "auto", ""); }
+});
+
+function startTimer(){
+  clearInterval(timer);
+  const sec = parseInt($("interval").value,10);
+  timer = setInterval(()=>{ if(marketOpen() || !Object.keys(quotes).length) refresh(); }, sec*1000);
+}
+$("interval").value = LS.get("n50_interval","15");
+updateNotifState(); render(); renderWa(); waStatus(); setInterval(waStatus, 5000); refresh(); startTimer();
+</script>
+</body>
+</html>
