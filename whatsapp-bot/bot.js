@@ -33,10 +33,16 @@ function findChrome() {
 const chromePath = findChrome();
 console.log(chromePath ? "Browser: " + chromePath : "[!] Chrome nahi mila - puppeteer ka default try kar raha hun");
 
-const client = new Client({
+const SHOW = process.argv.includes("--show");   // "node bot.js --show" = WhatsApp window dikhega (debug)
+let client, tries = 0;
+function makeClient() {
+client = new Client({
   authStrategy: new LocalAuth({ clientId: "nifty-alerts" }),
+  authTimeoutMs: 180000,          // slow network pe 3 min tak wait
+  qrMaxRetries: 0,
   puppeteer: {
-    headless: true,
+    headless: !SHOW,
+    protocolTimeout: 300000,
     ...(chromePath ? { executablePath: chromePath } : {}),
     args: ["--no-sandbox", "--disable-setuid-sandbox"],
   },
@@ -53,8 +59,9 @@ client.on("ready", () => { state = "ready"; lastQr = null; console.log("✅ What
 client.on("auth_failure", (m) => { state = "disconnected"; console.log("❌ Login fail:", m); });
 client.on("disconnected", (r) => {
   state = "disconnected"; console.log("⚠️ WhatsApp disconnect:", r, "- 10 sec mein dobara try karunga");
-  setTimeout(() => client.initialize().catch(console.error), 10000);
+  tries = 0; setTimeout(start, 10000);
 });
+}
 
 function normalize(num) {
   let d = String(num).replace(/\D/g, "");
@@ -163,4 +170,24 @@ http.createServer(async (req, res) => {
   process.exit(1);
 }).listen(PORT, "127.0.0.1", () => console.log("WhatsApp bot: http://localhost:" + PORT + "  (ye window khuli rakho)"));
 
-client.initialize().catch((e) => { state = "disconnected"; console.error("Start nahi hua:", e); });
+async function start() {
+  tries++;
+  state = "starting";
+  console.log(`WhatsApp load ho raha hai... (try ${tries})`);
+  try {
+    makeClient();
+    await client.initialize();
+  } catch (e) {
+    state = "disconnected";
+    console.error("Start nahi hua:", e.message || e);
+    if (tries < 5) {
+      console.log("20 sec mein dobara try karunga...");
+      try { await client.destroy(); } catch (_) {}
+      setTimeout(start, 20000);
+    } else {
+      console.log("\n[X] 5 baar fail hua. Check karo: normal Chrome mein web.whatsapp.com khulta hai? (office network pe block ho sakta hai)");
+      console.log("    Debug ke liye chalao:  node bot.js --show   (WhatsApp window dikhegi)");
+    }
+  }
+}
+start();
